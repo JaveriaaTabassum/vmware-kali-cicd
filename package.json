@@ -1,0 +1,14 @@
+{
+  "name": "vmware-kali-cicd-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Node.js demo application deployed to Kali Linux in VMware using Docker and GitHub Actions.",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

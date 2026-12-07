@@ -1,0 +1,64 @@
+name: CD Pipeline
+
+on:
+  workflow_run:
+    workflows: ["CI Pipeline"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kali-vm-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: [self-hosted, linux, x64]
+
+    steps:
+      - name: Pull and deploy image on Kali VMware
+        env:
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          IMAGE="${DOCKERHUB_USERNAME}/vmware-kali-cicd-demo:${IMAGE_TAG}"
+
+          echo "$DOCKERHUB_TOKEN" | docker login \
+            --username "$DOCKERHUB_USERNAME" \
+            --password-stdin
+
+          docker pull "$IMAGE"
+
+          # Remove the old container only after the new image has downloaded.
+          docker rm -f vmware-kali-cicd-demo >/dev/null 2>&1 || true
+
+          docker run -d \
+            --name vmware-kali-cicd-demo \
+            --restart unless-stopped \
+            -p 8080:3000 \
+            "$IMAGE"
+
+          # Verify the app responds before reporting deployment success.
+          for attempt in {1..15}; do
+            if curl --fail --silent http://127.0.0.1:8080/; then
+              echo
+              echo "Deployment successful: $IMAGE"
+              docker logout
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Application did not respond. Container logs:"
+          docker logs vmware-kali-cicd-demo || true
+          docker logout || true
+          exit 1
