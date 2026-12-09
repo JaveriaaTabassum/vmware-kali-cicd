@@ -1,7 +1,7 @@
 const http = require("http");
 
 function getMessage() {
-  return "Hello Students! CI/CD deployment is working on my Kali Linux VMware machine.";
+  return "CI/CD deployment is working on my Kali Linux VMware machine.";
 }
 
 const server = http.createServer((req, res) => {
